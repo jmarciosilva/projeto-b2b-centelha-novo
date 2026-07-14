@@ -1,0 +1,22 @@
+# Build .NET
+bin/
+obj/
+
+# Logs locais
+*.log
+.logs/
+backend/.logs/
+
+# Configuracoes locais de IDE
+.vs/
+.vscode/
+
+# Dependencias futuras do frontend
+node_modules/
+dist/
+.angular/
+
+# Arquivos de ambiente locais
+.env
+.env.*
+!.env.example

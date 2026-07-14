@@ -1,0 +1,6 @@
+@Centelha.Api_HostAddress = http://localhost:5003
+
+GET {{Centelha.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

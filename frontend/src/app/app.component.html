@@ -1,0 +1,490 @@
+<div class="admin-layout">
+  <aside class="sidebar">
+    <div class="sidebar__brand">Painel Administrativo</div>
+
+    <nav class="sidebar__nav" aria-label="Menu administrativo">
+      <a><span>□</span> Visão Geral</a>
+      <a><span>▤</span> Fila de Pedidos</a>
+      <a><span>▧</span> Relatórios</a>
+      <a [class.active]="moduloAtual === 'usuarios'" (click)="abrirModulo('usuarios')"><span>●</span> Usuários</a>
+      <a><span>◦</span> Grupos de Atendimento</a>
+      <a [class.active]="moduloAtual === 'marcas'" (click)="abrirModulo('marcas')"><span>▥</span> Depto, Marcas e Lojas</a>
+      <a><span>◇</span> Serviços e Soluções</a>
+      <a><span>▦</span> Escalas de Plantão</a>
+      <a><span>⚙</span> Configurações</a>
+    </nav>
+
+    <div class="access-mode">
+      <span>Modo de acesso</span>
+      <button class="mode active" type="button">Admin</button>
+      <button class="mode" type="button">Operador</button>
+      <button class="mode" type="button">Usuário</button>
+    </div>
+
+    <a class="help-link"><span>?</span> Ajuda / Manual</a>
+  </aside>
+
+  <section class="page">
+    <header class="topbar">
+      <div class="topbar__title">
+        <button class="menu-button" type="button" title="Menu">☰</button>
+        <div>
+          <h1>
+            @if (telaAtual === 'lista') {
+              {{ moduloAtual === 'usuarios' ? 'Usuários' : 'Marcas' }}
+            } @else if (moduloAtual === 'usuarios') {
+              {{
+                modoFormulario === 'visualizacao'
+                  ? 'Visualizar Usuário'
+                  : usuarioSelecionadoId
+                    ? 'Editar Usuário'
+                    : 'Novo Usuário'
+              }}
+            } @else {
+              {{
+                modoFormulario === 'visualizacao'
+                  ? 'Visualizar Marca'
+                  : marcaSelecionadaId
+                    ? 'Editar Marca'
+                    : 'Nova Marca'
+              }}
+            }
+          </h1>
+          <p>
+            {{
+              telaAtual === 'lista'
+                ? moduloAtual === 'usuarios'
+                  ? 'Gestão de usuários, estrutura comercial e permissões'
+                  : 'Gestão das marcas, chaves ERP e parâmetros comerciais'
+                : moduloAtual === 'usuarios'
+                  ? 'Cadastro de usuários do sistema'
+                  : 'Cadastro de marcas do sistema'
+            }}
+          </p>
+        </div>
+      </div>
+
+      <div class="topbar__actions">
+        <span class="mode-chip">Modo: Admin</span>
+        <button class="account-button" type="button">
+          <span class="avatar">A</span>
+          Administrador do Sistema
+        </button>
+        <button class="exit-button" type="button">Sair</button>
+      </div>
+    </header>
+
+    @if (telaAtual === 'lista') {
+      <main class="content">
+        <section class="page-heading">
+          <div>
+            <h2>{{ moduloAtual === 'usuarios' ? 'Usuários' : 'Marcas' }}</h2>
+            <p>
+              {{
+                moduloAtual === 'usuarios'
+                  ? 'Gerencie usuários e permissões do sistema.'
+                  : 'Gerencie as marcas e seus parâmetros comerciais.'
+              }}
+            </p>
+          </div>
+
+          <div class="toolbar">
+            <button class="outline danger" type="button">Exportar PDF</button>
+            <button class="outline success" type="button">Exportar Excel</button>
+            <button class="outline" type="button">Importar planilha</button>
+            @if (moduloAtual === 'usuarios') {
+              <button class="primary-button primary-button--fit" type="button" (click)="novoUsuario()">+ Novo Usuário</button>
+            } @else {
+              <button class="primary-button primary-button--fit" type="button" (click)="novaMarca()">+ Nova Marca</button>
+            }
+          </div>
+        </section>
+
+        <section class="search-card">
+          <span aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            [formControl]="filtroControl"
+            [placeholder]="moduloAtual === 'usuarios' ? 'Digite login, nome, email ou tipo...' : 'Digite nome da marca, código ERP ou chave...'"
+          />
+          <button
+            class="primary-button primary-button--fit"
+            type="button"
+            (click)="moduloAtual === 'usuarios' ? carregarUsuarios() : carregarMarcas()"
+          >
+            Buscar
+          </button>
+        </section>
+
+        @if (mensagemErro) {
+          <div class="alert alert--error">{{ mensagemErro }}</div>
+        }
+
+        @if (mensagemSucesso) {
+          <div class="alert alert--success">{{ mensagemSucesso }}</div>
+        }
+
+        <section class="table-card">
+          <div class="table-wrap">
+            @if (moduloAtual === 'usuarios') {
+              <table>
+                <thead>
+                  <tr>
+                    <th>Login</th>
+                    <th>Nome</th>
+                    <th>Email</th>
+                    <th>Telefone</th>
+                    <th>Tipo</th>
+                    <th>Status</th>
+                    <th>Último acesso</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @if (carregando) {
+                    <tr>
+                      <td colspan="8" class="empty-state">Carregando usuários...</td>
+                    </tr>
+                  } @else if (!usuariosFiltrados.length) {
+                    <tr>
+                      <td colspan="8" class="empty-state">Nenhum usuário encontrado.</td>
+                    </tr>
+                  } @else {
+                    @for (usuario of usuariosFiltrados; track usuario.id) {
+                      <tr>
+                        <td>{{ obterLoginUsuario(usuario) }}</td>
+                        <td>{{ usuario.nome }}</td>
+                        <td>{{ usuario.email }}</td>
+                        <td>{{ formatarTelefone(usuario.telefoneCelular) }}</td>
+                        <td>
+                          <span class="pill" [ngClass]="obterClassePerfil(usuario.tipoUsuario)">
+                            {{ obterTipoUsuario(usuario.tipoUsuario) }}
+                          </span>
+                        </td>
+                        <td>
+                          <span class="status" [class.status--inactive]="usuario.situacao === situacaoUsuario.Inativo">
+                            {{ obterSituacaoUsuario(usuario.situacao) }}
+                          </span>
+                        </td>
+                        <td>{{ obterUltimoAcesso(usuario) | date: 'dd/MM/yyyy HH:mm' }}</td>
+                        <td>
+                          <div class="action-buttons">
+                            <button class="table-action edit" type="button" (click)="editarUsuario(usuario)">Editar</button>
+                            <button class="table-action view" type="button" (click)="visualizarUsuario(usuario)">Visualizar</button>
+                            <button class="table-action inactive" type="button" (click)="alternarSituacao(usuario)">
+                              {{ usuario.situacao === situacaoUsuario.Ativo ? 'Inativar' : 'Ativar' }}
+                            </button>
+                            <button class="table-action delete" type="button" (click)="abrirModalExclusaoUsuario(usuario)">Excluir</button>
+                          </div>
+                        </td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <table class="brands-table">
+                <thead>
+                  <tr>
+                    <th>Nome da Marca</th>
+                    <th>Markup coleção</th>
+                    <th>Markup estoque</th>
+                    <th>Valor mínimo</th>
+                    <th>Parcela mínima</th>
+                    <th>Qtd. mínima</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @if (carregando) {
+                    <tr>
+                      <td colspan="9" class="empty-state">Carregando marcas...</td>
+                    </tr>
+                  } @else if (!marcasFiltradas.length) {
+                    <tr>
+                      <td colspan="9" class="empty-state">Nenhuma marca encontrada.</td>
+                    </tr>
+                  } @else {
+                    @for (marca of marcasFiltradas; track marca.id) {
+                      <tr>
+                        <td>{{ marca.nome }}</td>
+                        <td>{{ marca.markupPadraoColecao | number: '1.2-2' }}</td>
+                        <td>{{ marca.markupPadraoEstoque | number: '1.2-2' }}</td>
+                        <td>{{ marca.valorMinimoPedido | currency: 'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+                        <td>{{ marca.parcelaMinima | currency: 'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+                        <td>{{ marca.quantidadeMinima }}</td>
+                        <td>
+                          <div class="action-buttons">
+                            <button class="table-action edit" type="button" (click)="editarMarca(marca)">Editar</button>
+                            <button class="table-action view" type="button" (click)="visualizarMarca(marca)">Visualizar</button>
+                            <button class="table-action delete" type="button" (click)="abrirModalExclusaoMarca(marca)">Excluir</button>
+                          </div>
+                        </td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            }
+          </div>
+
+          <footer class="table-footer">
+            @if (moduloAtual === 'usuarios') {
+              <span>Exibindo {{ usuariosFiltrados.length ? 1 : 0 }} até {{ usuariosFiltrados.length }} de {{ usuarios.length }} resultados</span>
+            } @else {
+              <span>Exibindo {{ marcasFiltradas.length ? 1 : 0 }} até {{ marcasFiltradas.length }} de {{ marcas.length }} resultados</span>
+            }
+            <div class="pagination">
+              <button type="button">‹</button>
+              <button class="active" type="button">1</button>
+              <button type="button">2</button>
+              <button type="button">3</button>
+              <button type="button">›</button>
+            </div>
+          </footer>
+        </section>
+      </main>
+    } @else {
+      <main class="content content--form">
+        <nav class="breadcrumb" aria-label="Navegação">
+          <button type="button" (click)="voltarParaLista()">{{ moduloAtual === 'usuarios' ? 'Usuários' : 'Marcas' }}</button>
+          <span>›</span>
+          <strong>
+            @if (moduloAtual === 'usuarios') {
+              {{
+                modoFormulario === 'visualizacao'
+                  ? 'Visualizar Usuário'
+                  : usuarioSelecionadoId
+                    ? 'Editar Usuário'
+                    : 'Novo Usuário'
+              }}
+            } @else {
+              {{
+                modoFormulario === 'visualizacao'
+                  ? 'Visualizar Marca'
+                  : marcaSelecionadaId
+                    ? 'Editar Marca'
+                    : 'Nova Marca'
+              }}
+            }
+          </strong>
+        </nav>
+
+        <button class="back-button" type="button" (click)="voltarParaLista()">← Voltar</button>
+
+        @if (moduloAtual === 'usuarios') {
+          <form class="user-form-card" [formGroup]="usuarioForm" (ngSubmit)="salvarUsuario()">
+            <header class="form-card__header">
+              <span class="form-icon">♙</span>
+              <div>
+                <h2>Dados do Usuário</h2>
+                <p>Preencha as informações abaixo para cadastrar um usuário no sistema</p>
+              </div>
+            </header>
+
+            @if (mensagemErro) {
+              <div class="alert alert--error">{{ mensagemErro }}</div>
+            }
+
+            <section class="form-card__body">
+              <h3>Dados básicos</h3>
+
+              <div class="form-grid">
+                <label>
+                  Login *
+                  <input type="text" formControlName="login" placeholder="Ex: rep.augusto" />
+                  <small>Use letras, números, ponto, hífen ou underline</small>
+                </label>
+
+                <label>
+                  Nome Completo *
+                  <input type="text" formControlName="nome" placeholder="Ex: João Silva" />
+                  <small>Informe nome e sobrenome com maiúsculas e minúsculas</small>
+                </label>
+
+                <label>
+                  Email *
+                  <input type="email" formControlName="email" placeholder="email@empresa.com.br" />
+                  <small class="field-hint-placeholder">Informe um email válido</small>
+                </label>
+
+                <label>
+                  Telefone
+                  <input
+                    type="tel"
+                    formControlName="telefoneCelular"
+                    placeholder="(00)00000-0000"
+                    maxlength="14"
+                    (input)="aplicarMascaraTelefone($event)"
+                  />
+                </label>
+
+                <label>
+                  Perfil *
+                  <select formControlName="tipoUsuario">
+                    @for (tipo of tiposUsuario; track tipo.valor) {
+                      <option [ngValue]="tipo.valor">{{ tipo.rotulo }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+
+              <h3>Estrutura comercial</h3>
+
+              <div class="form-grid">
+                <label>
+                  Marca *
+                  <select>
+                    <option>Grupo Aste</option>
+                    <option>Kipling</option>
+                    <option>Diesel</option>
+                    <option>JanSport</option>
+                    <option>Original Penguin</option>
+                  </select>
+                </label>
+
+                <label>
+                  Departamento *
+                  <select>
+                    <option>Comercial</option>
+                    <option>T.I.</option>
+                    <option>BackOffice</option>
+                    <option>Representantes</option>
+                  </select>
+                </label>
+              </div>
+
+              <label class="active-check">
+                <input
+                  type="checkbox"
+                  [checked]="usuarioForm.controls.situacao.value === situacaoUsuario.Ativo"
+                  (change)="alternarSituacaoFormulario($event)"
+                />
+                <span>
+                  Usuário ativo
+                  <small>Apenas usuários ativos podem acessar o sistema</small>
+                </span>
+              </label>
+            </section>
+
+            <footer class="form-card__footer">
+              <button class="outline" type="button" (click)="voltarParaLista()">← Cancelar</button>
+              @if (modoFormulario !== 'visualizacao') {
+                <button class="primary-button primary-button--fit" type="submit" [disabled]="usuarioForm.invalid || salvando">
+                  ✓ {{ salvando ? 'Salvando...' : 'Salvar Usuário' }}
+                </button>
+              }
+            </footer>
+          </form>
+        } @else {
+          <form class="user-form-card brand-form-card" [formGroup]="marcaForm" (ngSubmit)="salvarMarca()">
+            <header class="form-card__header">
+              <span class="form-icon">▥</span>
+              <div>
+                <h2>Dados da Marca</h2>
+                <p>Preencha as informações da marca e seus parâmetros comerciais</p>
+              </div>
+            </header>
+
+            @if (mensagemErro) {
+              <div class="alert alert--error">{{ mensagemErro }}</div>
+            }
+
+            <section class="form-card__body">
+              <h3>Dados da marca</h3>
+
+              <div class="form-grid">
+                <label>
+                  Nome da Marca *
+                  <input type="text" formControlName="nome" placeholder="Ex: Kipling" (blur)="sugerirChaveMarca()" />
+                  <small>Nome comercial exibido para administradores e representantes</small>
+                </label>
+
+                <label>
+                  Código ERP *
+                  <input type="text" formControlName="codigoErp" placeholder="Ex: KIP" />
+                  <small>Código utilizado na integração com o SIGE</small>
+                </label>
+
+                <label>
+                  Chave *
+                  <input type="text" formControlName="chave" placeholder="Ex: kipling" />
+                  <small>Nome técnico sem acentos ou caracteres especiais</small>
+                </label>
+              </div>
+
+              <h3>Variáveis e parâmetros</h3>
+
+              <div class="form-grid">
+                <label>
+                  Markup padrão da coleção *
+                  <input type="number" formControlName="markupPadraoColecao" min="0" step="0.01" placeholder="0,00" />
+                  <small>Percentual ou fator padrão aplicado à coleção</small>
+                </label>
+
+                <label>
+                  Markup padrão do estoque *
+                  <input type="number" formControlName="markupPadraoEstoque" min="0" step="0.01" placeholder="0,00" />
+                  <small>Percentual ou fator padrão aplicado ao estoque</small>
+                </label>
+
+                <label>
+                  Valor mínimo de um pedido *
+                  <input type="number" formControlName="valorMinimoPedido" min="0" step="0.01" placeholder="0,00" />
+                  <small>Valor mínimo aceito para fechamento do pedido</small>
+                </label>
+
+                <label>
+                  Parcela mínima *
+                  <input type="number" formControlName="parcelaMinima" min="0" step="0.01" placeholder="0,00" />
+                  <small>Valor mínimo permitido por parcela</small>
+                </label>
+
+                <label>
+                  Quantidade mínima *
+                  <input type="number" formControlName="quantidadeMinima" min="0" step="1" placeholder="0" />
+                  <small>Quantidade mínima de itens por pedido</small>
+                </label>
+              </div>
+            </section>
+
+            <footer class="form-card__footer">
+              <button class="outline" type="button" (click)="voltarParaLista()">← Cancelar</button>
+              @if (modoFormulario !== 'visualizacao') {
+                <button class="primary-button primary-button--fit" type="submit" [disabled]="marcaForm.invalid || salvando">
+                  ✓ {{ salvando ? 'Salvando...' : 'Salvar Marca' }}
+                </button>
+              }
+            </footer>
+          </form>
+        }
+      </main>
+    }
+  </section>
+</div>
+
+@if (usuarioParaExcluir || marcaParaExcluir) {
+  <div class="modal-backdrop" role="presentation" (click)="fecharModalExclusao()">
+    <section class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="titulo-exclusao" (click)="$event.stopPropagation()">
+      <header class="confirm-modal__header">
+        <span class="confirm-modal__icon">!</span>
+        <div>
+          <h2 id="titulo-exclusao">Excluir {{ usuarioParaExcluir ? 'usuário' : 'marca' }}</h2>
+          <p>Essa ação não poderá ser desfeita.</p>
+        </div>
+      </header>
+
+      <div class="confirm-modal__body">
+        <p>Deseja realmente excluir {{ usuarioParaExcluir ? 'o usuário' : 'a marca' }}?</p>
+        <strong>{{ usuarioParaExcluir?.nome || marcaParaExcluir?.nome }}</strong>
+      </div>
+
+      <footer class="confirm-modal__footer">
+        <button class="outline" type="button" (click)="fecharModalExclusao()" [disabled]="excluindo">Cancelar</button>
+        <button class="danger-button" type="button" (click)="confirmarExclusao()" [disabled]="excluindo">
+          {{ excluindo ? 'Excluindo...' : usuarioParaExcluir ? 'Excluir usuário' : 'Excluir marca' }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}
